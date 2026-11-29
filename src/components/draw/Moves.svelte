@@ -7,7 +7,6 @@
     const dy = Math.round(b.y - a.y);
     const dx = Math.round(b.x - a.x);
     if (Math.abs(dy) >= 3) out.push(`${Math.abs(dy)} mm ${dy > 0 ? 'up' : 'down'}`);
-    // x grows towards the front wheel.
     if (Math.abs(dx) >= 3) out.push(`${Math.abs(dx)} mm ${dx > 0 ? 'forward' : 'back'}`);
     return out.join(', ');
   }
@@ -25,30 +24,35 @@
 </script>
 
 <script lang="ts">
-  /** Arrows from where the saddle and bars are now to where the target puts them; labelled when there is room. */
   let { from, to, fs, vb, labels = true }: {
     from: Layout; to: Layout; fs: number; vb: { x: number; w: number }; labels?: boolean;
   } = $props();
 
-  const size = $derived(0.85 * fs);
+  const size = $derived(0.8 * fs);
   const items = $derived(
-    moves(from, to)
-      .map((m) => {
-        const w = m.label.length * 0.56 * size;
-        return m.key === 'saddle'
-          ? { ...m, anchor: 'end', at: { x: Math.max(vb.x + w + 10, m.b.x - 150), y: m.b.y - 1.5 * fs } }
-          : { ...m, anchor: 'start', at: { x: Math.min(vb.x + vb.w - w - 10, m.b.x + 60), y: m.b.y + 2.5 * fs } };
-      }),
+    moves(from, to).map((m) => {
+      const w = m.label.length * 0.58 * size + size * 1.1;
+      const h = size * 1.75;
+      const cx = m.key === 'saddle'
+        ? Math.max(vb.x + w / 2 + 12, m.b.x - 150 - w / 2)
+        : Math.min(vb.x + vb.w - w / 2 - 12, m.b.x + 65 + w / 2);
+      const cy = m.key === 'saddle' ? m.b.y - 1.5 * fs : m.b.y + 2.4 * fs;
+      return { ...m, w, h, cx, cy };
+    }),
   );
 </script>
 
 {#each items as m (m.key)}
-  <line x1={m.a.x} y1={m.a.y} x2={m.b.x} y2={m.b.y} stroke="var(--accent)" stroke-width="6" />
-  <circle cx={m.a.x} cy={m.a.y} r="10" stroke="var(--muted)" stroke-width="5" fill="none" />
-  <circle cx={m.b.x} cy={m.b.y} r="10" fill="var(--accent)" stroke="none" />
-  {#if labels}<text
-    transform="translate({m.at.x},{m.at.y}) scale(1,-1)" text-anchor={m.anchor} dominant-baseline="central"
-    font-size={size} font-weight="700" fill="var(--accent)"
-    style="paint-order:stroke; stroke:var(--bg); stroke-width:{size * 0.35}px; stroke-linejoin:round"
-  >{m.label}</text>{/if}
+  <line x1={m.a.x} y1={m.a.y} x2={m.b.x} y2={m.b.y} stroke="var(--accent)" stroke-width="5.5" />
+  <circle cx={m.a.x} cy={m.a.y} r="9" stroke="var(--ghost)" stroke-width="4.5" fill="var(--canvas)" />
+  <circle cx={m.b.x} cy={m.b.y} r="9" fill="var(--accent)" stroke="none" />
+  {#if labels}
+    <g transform="translate({m.cx},{m.cy}) scale(1,-1)" pointer-events="none">
+      <rect x={-m.w / 2} y={-m.h / 2} width={m.w} height={m.h} rx={m.h / 2} fill="var(--surface)" stroke="var(--accent)" stroke-width={size * 0.08} />
+      <text
+        x="0" y="0" text-anchor="middle" dominant-baseline="central"
+        font-family="var(--font-mono)" font-size={size} font-weight="600" fill="var(--accent)" stroke="none"
+      >{m.label}</text>
+    </g>
+  {/if}
 {/each}

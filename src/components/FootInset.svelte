@@ -19,7 +19,7 @@
 </script>
 
 <div class="inset">
-  <div class="title">Cleat and pedal</div>
+  <div class="title">Cleat &amp; Pedal</div>
   <svg viewBox="{vb.x} {vb.y} {vb.w} {vb.h}" aria-label="Close-up of the shoe, cleat and pedal">
     <g transform="scale(1,-1)" stroke-linecap="round" stroke-linejoin="round" fill="none">
       <Shoe ball={{ x: 0, y: 0 }} soleDeg={0} {seg} {footStack} {cleatOffset} variant="near" showBallMark highlight />
@@ -30,12 +30,12 @@
         <path d={seg2(stackDim.a, stackDim.b)} stroke-width="4" />
         {#each stackDim.ticks as t}<path d={seg2(t[0], t[1])} stroke-width="4" />{/each}
       </g>
-      <g font-size={FS} font-weight="700" fill="var(--accent)" stroke="none">
+      <g font-family="var(--font-mono)" font-size={FS} font-weight="700" fill="var(--accent)" stroke="none">
         <text transform="translate({cleatDim.mid.x},{cleatDim.mid.y}) scale(1,-1)" text-anchor="middle">
-          {cleatOffset > 0 ? `${cleatOffset} mm behind ball` : 'at the ball'}
+          {cleatOffset > 0 ? `${cleatOffset} mm back` : 'at ball'}
         </text>
         <text transform="translate({stackDim.mid.x},{stackDim.mid.y}) scale(1,-1)" dominant-baseline="central">
-          stack {footStack} mm
+          {footStack} mm
         </text>
       </g>
     </g>
@@ -43,7 +43,28 @@
 </div>
 
 <style>
-  .inset { position: absolute; right: 12px; bottom: 68px; width: 240px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 8px; pointer-events: none; }
-  .title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+  .inset {
+    position: absolute;
+    left: 12px;
+    top: 52px;
+    width: 212px;
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 8px 10px;
+    pointer-events: none;
+    z-index: 7;
+  }
+  .title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
   svg { width: 100%; display: block; }
+  @media (max-width: 640px) { .inset { display: none; } }
 </style>

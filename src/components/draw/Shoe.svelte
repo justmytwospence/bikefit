@@ -20,20 +20,20 @@
   const L = $derived(shoeLocal(seg, footStack, cleatOffset));
   const w = (pts: Vec2[]) => pts.map((q) => toWorld(fr, q));
   const ink = $derived(variant === 'far' ? 'var(--rider-far)' : 'var(--rider)');
-  const fill = $derived(variant === 'near' ? 'var(--shoe)' : variant === 'far' ? 'var(--shoe-far)' : 'var(--rider)');
+  const fill = $derived(variant === 'near' ? 'var(--shoe)' : variant === 'far' ? 'var(--shoe-far)' : 'var(--ghost)');
   const axle = $derived(toWorld(fr, L.spindle));
   const mark = $derived(toWorld(fr, L.ballMark));
 </script>
 
 {#if variant === 'ghost'}
-  <path d={smoothClosedPath(w(L.outline))} fill={fill} opacity=".14" stroke="none" />
+  <path d={smoothClosedPath(w(L.outline))} fill={fill} opacity="0.14" stroke="none" />
 {:else}
-  <path d={polyPath(w(L.pedal))} fill="var(--pedal)" stroke="none" />
-  <path d={smoothClosedPath(w(L.outline))} {fill} stroke={ink} stroke-width="5" />
-  <path d={polyPath(w(L.sole))} fill={ink} stroke="none" />
+  <path d={polyPath(w(L.pedal))} fill="var(--pedal)" stroke="none" opacity={variant === 'far' ? 0.55 : 1} />
+  <path d={smoothClosedPath(w(L.outline))} {fill} stroke={ink} stroke-width="4.5" opacity={variant === 'far' ? 0.72 : 1} />
+  <path d={polyPath(w(L.sole))} fill={ink} stroke="none" opacity={variant === 'far' ? 0.72 : 1} />
   <path
     d={polyPath(w(L.cleat))} fill={variant === 'far' ? 'var(--rider-far)' : 'var(--accent)'}
-    stroke={highlight ? 'var(--accent)' : 'none'} stroke-width="6" stroke-opacity=".35"
+    stroke={highlight ? 'var(--accent)' : 'none'} stroke-width="6" stroke-opacity="0.35"
   />
   <circle cx={axle.x} cy={axle.y} r="7" fill="var(--muted)" stroke="none" />
   {#if showBallMark}

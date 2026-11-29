@@ -15,17 +15,20 @@
     showBallMark?: boolean;
     highlightCleat?: boolean;
   } = $props();
-  const stroke = $derived(variant === 'far' ? 'var(--rider-far)' : variant === 'ghost' ? 'var(--muted)' : 'var(--rider)');
+  const stroke = $derived(variant === 'far' ? 'var(--rider-far)' : variant === 'ghost' ? 'var(--ghost)' : 'var(--rider)');
 </script>
 
 {#if pose.overextended && variant === 'near'}
-  <!-- The leg cannot reach the pedal: the shin is drawn stretched, so mark it. -->
-  <polyline points={pts(pose.hip, pose.knee)} {stroke} stroke-width="12" fill="none" />
-  <polyline points={pts(pose.knee, pose.ankle)} stroke="var(--off)" stroke-width="12" fill="none" stroke-dasharray="22 14" />
+  <polyline points={pts(pose.hip, pose.knee)} {stroke} stroke-width="8.5" fill="none" />
+  <polyline points={pts(pose.knee, pose.ankle)} stroke="var(--off)" stroke-width="8.5" fill="none" stroke-dasharray="20 14" />
 {:else}
   <polyline
-    points={pts(pose.hip, pose.knee, pose.ankle)} {stroke} stroke-width="12" fill="none"
-    opacity={variant === 'ghost' ? 0.7 : 1} stroke-dasharray={variant === 'ghost' ? '14 12' : undefined}
+    points={pts(pose.hip, pose.knee, pose.ankle)}
+    {stroke}
+    stroke-width={variant === 'far' ? 7.5 : 8.5}
+    fill="none"
+    opacity={variant === 'ghost' ? 0.6 : variant === 'far' ? 0.62 : 1}
+    stroke-dasharray={variant === 'ghost' ? '14 12' : undefined}
   />
 {/if}
 <Shoe
