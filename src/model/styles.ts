@@ -103,7 +103,7 @@ export function bandsFor(style: Style, flexibility: Flexibility, height = REF_HE
 }
 
 export const METRIC_LABELS: Record<MetricId, { short: string; long: string }> = {
-  knee: { short: 'Knee', long: 'Knee extension (most open point of the stroke)' },
+  knee: { short: 'Knee', long: 'Knee angle at extension (180° − flexion)' },
   kneeTop: { short: 'Knee (top)', long: 'Knee angle at the top of the stroke (most closed)' },
   hip: { short: 'Hip', long: 'Hip angle (most closed point)' },
   torso: { short: 'Torso', long: 'Torso angle from horizontal' },
