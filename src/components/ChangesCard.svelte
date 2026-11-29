@@ -12,7 +12,6 @@
   import Info from './Info.svelte';
   import KnobField from './KnobField.svelte';
 
-  /** What the chosen target asks you to do, one line per part, each adjustable or rejectable. */
   let { whyImpossible }: { whyImpossible: (p: FitParams) => Impossible | null } = $props();
 
   const snap = <T,>(x: T) => $state.snapshot(x) as T;
@@ -30,44 +29,68 @@
     saddle: 'saddleHeight', rails: 'setback', seatpost: 'setback', spacers: 'spacers', stem: 'stem', cranks: 'crank',
     cleats: 'cleat', tilt: 'tilt', bars: 'barRoll',
   };
+  const PART_TAG: Record<Change['id'], string> = {
+    saddle: 'Saddle', rails: 'Rails', seatpost: 'Post', spacers: 'Spacers', stem: 'Stem',
+    cranks: 'Cranks', cleats: 'Cleats', tilt: 'Tilt', bars: 'Bars',
+  };
   const tone = (s: number) => (s >= 85 ? 'ok' : s >= 60 ? 'near' : 'off');
 </script>
 
-{#snippet verdictLine()}
-  {#if ui.verdict === 'fits'}<p class="verdict ok">Fits</p>
-  {:else if ui.verdict === 'compromise'}<p class="verdict near">Fits with compromises{ui.flags.length ? ': ' + ui.flags.join('; ') : ''}</p>
-  {:else if ui.verdict === 'no'}<p class="verdict off">Does not fit the {styleOf().name} style</p>{/if}
-{/snippet}
-
 <div class="card changes">
   <div class="head">
-    <h2>{ui.rung !== null ? PRESETS[ui.rung].label : 'Your own target'} <Info text={ui.rung !== null ? PRESETS[ui.rung].hint : 'Pick a step above to start again from a suggested target.'} /></h2>
-    {#if changes.length}<span class="gain {tone(to)}">{from} → {to}</span>{/if}
+    <div class="htitle">
+      <h2>
+        {ui.rung !== null ? PRESETS[ui.rung].label : 'Custom target'}
+        <Info text={ui.rung !== null ? PRESETS[ui.rung].hint : 'Pick a step above to restart from a suggested target.'} />
+      </h2>
+      {#if changes.length}
+        <span class="count mono">{changes.length} step{changes.length === 1 ? '' : 's'}</span>
+      {/if}
+    </div>
+    {#if changes.length}
+      <span class="gain mono {tone(to)}">{from} → {to}</span>
+    {/if}
   </div>
 
   {#if ui.laddering && !ladder}
-    <p class="muted">Working out what to change…</p>
+    <p class="muted small working"><span class="spin"></span>Calculating optimal adjustments…</p>
   {:else if !changes.length}
-    <p class="muted">Nothing to change.</p>
+    <p class="muted small">Your current setup already matches this target.</p>
   {:else}
     <ul class="list">
       {#each changes as ch (ch.id)}
-        <li use:link={MEASURE[ch.id]}>
+        <li use:link={MEASURE[ch.id]} class:expanded={open === ch.id}>
           <div class="line">
             <button
-              type="button" class="what" aria-expanded={open === ch.id}
+              type="button"
+              class="what"
+              aria-expanded={open === ch.id}
               onclick={() => (open = open === ch.id ? null : ch.id)}
             >
-              <span>{ch.text}</span><span class="chev" aria-hidden="true">{open === ch.id ? '▴' : '▾'}</span>
+              <span class="tag">{PART_TAG[ch.id]}</span>
+              <span class="txt">{ch.text}</span>
+              <svg class="chev" class:rot={open === ch.id} width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 4.5L6 7.5L9 4.5" />
+              </svg>
             </button>
             <button
-              type="button" class="x" aria-label="Keep the {ch.label} as it is" title="Keep this as it is"
+              type="button"
+              class="lock"
+              aria-label="Keep the {ch.label} as it is"
+              title="Lock & keep current {ch.label}"
               onclick={() => keepAsIs(ch.keys)}
-            >✕</button>
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+              </svg>
+            </button>
           </div>
-          {#if ch.note}<p class="muted small step">{ch.note}</p>{/if}
+          {#if ch.note}<p class="step-note">{ch.note}</p>{/if}
           {#if open === ch.id}
-            <div class="knobs">{#each ch.keys as k (k)}<KnobField {k} {whyImpossible} />{/each}</div>
+            <div class="knobs">
+              {#each ch.keys as k (k)}<KnobField {k} {whyImpossible} />{/each}
+            </div>
           {/if}
         </li>
       {/each}
@@ -75,55 +98,180 @@
   {/if}
 
   {#if edited}
-    <p class="small edited">
-      <span class="muted">Adjusted by hand.</span>
-      <button type="button" class="link" onclick={() => chooseRung(ui.rung!)}>Reset</button>
-    </p>
+    <div class="edited small">
+      <span class="muted">Adjusted manually</span>
+      <button type="button" class="link-btn" onclick={() => chooseRung(ui.rung!)}>Reset to suggested</button>
+    </div>
   {/if}
 
   {#if ui.notes && app.detail.results >= 2}
     <h3>Why it stops here</h3>
-    <ul class="muted notes">{#each ui.notes as n}<li>{n}</li>{/each}</ul>
+    <ul class="notes">{#each ui.notes as n}<li>{n}</li>{/each}</ul>
   {/if}
-  {@render verdictLine()}
+
+  {#if ui.verdict}
+    <div class="verdict {ui.verdict}">
+      <span class="vdot"></span>
+      {#if ui.verdict === 'fits'}
+        <span>Fits your {styleOf().name.toLowerCase()} target</span>
+      {:else if ui.verdict === 'compromise'}
+        <span>Fits with compromises{ui.flags.length ? ': ' + ui.flags.join('; ') : ''}</span>
+      {:else}
+        <span>Does not fit the {styleOf().name} style</span>
+      {/if}
+    </div>
+  {/if}
 
   {#if changes.length}
     <div class="row-actions">
-      <button type="button" class="btn small" onclick={markAsMine}>I've made these changes</button>
+      <button type="button" class="btn primary small full" onclick={markAsMine}>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3.5 8.5L6.5 11.5L12.5 4.5" />
+        </svg>
+        I've made these changes
+      </button>
     </div>
   {/if}
 </div>
 
 <style>
-  .changes { margin-top: 14px; }
-  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .changes { margin-top: 12px; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .htitle { display: flex; align-items: center; gap: 8px; }
   .head h2 { margin: 0; }
-  .gain { font-weight: 700; white-space: nowrap; }
-  .gain.ok { color: var(--ok); }
-  .gain.near { color: var(--near); }
-  .gain.off { color: var(--off); }
-  .head + * { margin-top: 10px; }
+  .count {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--surface-2);
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+  .gain {
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .gain.ok { color: var(--ok); background: var(--ok-soft); }
+  .gain.near { color: var(--near); background: var(--near-soft); }
+  .gain.off { color: var(--off); background: var(--off-soft); }
+
+  .working { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .line { display: flex; gap: 6px; align-items: stretch; }
+  .list li {
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    overflow: hidden;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+  .list li.expanded { border-color: var(--line-strong); background: var(--surface); }
+  .list li:global(.linked) {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+    box-shadow: none;
+  }
+
+  .line { display: flex; align-items: stretch; }
   .what {
-    flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px;
-    padding: 8px 12px; text-align: left; border: 0; border-radius: 10px; background: var(--surface-2); font-weight: 600;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 7px 10px;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
   }
-  .chev { color: var(--muted); font-size: 12px; }
-  .x {
-    flex: none; width: 44px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--muted);
+  .what:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+  .tag {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 2px 6px;
+    border-radius: 6px;
   }
-  .x:hover { color: var(--off); }
-  .step { margin: 4px 12px 2px; }
-  .knobs { padding: 6px 4px 2px; }
-  .edited { display: flex; gap: 8px; align-items: center; margin: 10px 0 0; }
-  .link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
-  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 12px 0 6px; }
-  .notes { margin: 0; padding-left: 18px; }
+  .txt { flex: 1; font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .chev { flex: none; color: var(--muted); transition: transform 0.15s ease; }
+  .chev.rot { transform: rotate(180deg); color: var(--ink); }
+
+  .lock {
+    flex: none;
+    width: 38px;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    display: grid;
+    place-items: center;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .lock:hover { background: var(--off-soft); color: var(--off); }
+
+  .step-note {
+    margin: 0;
+    padding: 5px 10px 7px;
+    font-size: 11.5px;
+    color: var(--near);
+    background: color-mix(in srgb, var(--near) 8%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--near) 20%, transparent);
+  }
+  .knobs {
+    padding: 10px 12px 4px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .edited {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .link-btn { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; }
+  .link-btn:hover { text-decoration: underline; }
+
+  h3 {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 12px 0 6px;
+  }
+  .notes { margin: 0; padding-left: 16px; font-size: 12px; color: var(--muted); }
   .notes li { margin-bottom: 3px; }
-  .row-actions { display: flex; gap: 8px; margin-top: 12px; }
-  .verdict { margin: 12px 0 0; font-weight: 600; }
-  .verdict.ok { color: var(--ok); }
-  .verdict.near { color: var(--near); }
-  .verdict.off { color: var(--off); }
+
+  .verdict {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 10px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .verdict .vdot { width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; flex: none; }
+  .verdict.fits { color: var(--ok); background: var(--ok-soft); }
+  .verdict.fits .vdot { background: var(--ok); }
+  .verdict.compromise { color: var(--near); background: var(--near-soft); }
+  .verdict.compromise .vdot { background: var(--near); }
+  .verdict.no { color: var(--off); background: var(--off-soft); }
+  .verdict.no .vdot { background: var(--off); }
+
+  .row-actions { margin-top: 12px; }
+  .full { width: 100%; }
 </style>

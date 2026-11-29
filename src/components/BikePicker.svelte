@@ -3,12 +3,13 @@
   import { catalogModelFor } from '../lib/sizes';
   import { addCatalogFrame, deleteFrame, duplicateFrame, newFrame, selectFrame } from '../frames';
   import { activeFrame, app } from '../state.svelte';
+  import CustomSelect from './CustomSelect.svelte';
   import FramePicker from './FramePicker.svelte';
   import MoreMenu from './MoreMenu.svelte';
 
   let picking = $state(false);
   const frame = $derived(activeFrame());
-  /** One entry per bike: a catalog model with its saved sizes, or a frame of your own. */
+
   const bikes = $derived.by(() => {
     const out: { key: string; label: string; frames: { id: string; size: string }[] }[] = [];
     for (const f of app.frames) {
@@ -27,19 +28,19 @@
   const bike = $derived(bikes.find((b) => b.frames.some((f) => f.id === app.activeFrameId)) ?? bikes[0]);
   const isCatalog = $derived(frame.id.startsWith('cat:'));
 
-  // The catalog loads lazily so unsaved sizes of the current model can be offered too.
   type Cat = typeof import('../data/catalog');
   let cat = $state.raw<Cat | null>(null);
   onMount(async () => {
     cat = await import('../data/catalog');
   });
   const model = $derived(cat && isCatalog ? catalogModelFor(frame.id, cat.CATALOG) : null);
-  /** Sizes for the size picker: every catalog size when known, else the saved ones. */
   const sizes = $derived(
     model && cat
       ? model.sizes.map((s) => ({ id: cat!.frameId(model, s.size), size: s.size }))
       : isCatalog ? bike.frames : [],
   );
+
+  const bikeOpts = $derived(bikes.map((b) => ({ value: b.key, label: b.label })));
 
   function pickBike(key: string) {
     const b = bikes.find((x) => x.key === key);
@@ -52,56 +53,124 @@
   }
 </script>
 
-<h2>Bike</h2>
-<div class="pick" class:solo={!sizes.length}>
-  {#if bikes.length > 1}
-    <label>
-      <span>Model</span>
-      <select value={bike.key} onchange={(e) => pickBike(e.currentTarget.value)}>
-        {#each bikes as b (b.key)}<option value={b.key}>{b.label}</option>{/each}
-      </select>
-    </label>
-  {:else}
-    <!-- A dropdown with one entry only pops up over itself; show the name instead. -->
-    <div class="field">
-      <span>Model</span>
-      <div class="name" title={bike.label}>{bike.label}</div>
+<div class="card bike-card">
+  <div class="top">
+    <div class="title-col">
+      <span class="eyebrow">Active bike</span>
+      {#if bikes.length > 1}
+        <CustomSelect
+          compact
+          ariaLabel="Saved bike"
+          options={bikeOpts}
+          bind:value={() => bike.key, (v) => pickBike(v)}
+        />
+      {:else}
+        <div class="bname" title={bike.label}>{bike.label}</div>
+      {/if}
+    </div>
+    <div class="acts">
+      <button type="button" class="btn small" class:active={picking} onclick={() => (picking = !picking)}>
+        {picking ? 'Close' : 'Catalog'}
+      </button>
+      <MoreMenu
+        ariaLabel="More bike actions"
+        items={[
+          { label: 'Duplicate this bike', onclick: duplicateFrame },
+          { label: 'New custom frame', onclick: newFrame },
+          { label: 'Delete this bike', onclick: () => deleteFrame(frame.id), disabled: app.frames.length <= 1, danger: true },
+        ]}
+      />
+    </div>
+  </div>
+
+  {#if sizes.length}
+    <div class="sz-row" role="radiogroup" aria-label="Frame size">
+      <span class="sz-lbl">Size</span>
+      <div class="sz-list">
+        {#each sizes as s (s.id)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={app.activeFrameId === s.id}
+            class="sz mono"
+            class:on={app.activeFrameId === s.id}
+            onclick={() => pickSize(s.id)}
+          >{s.size}</button>
+        {/each}
+      </div>
     </div>
   {/if}
-  {#if sizes.length}
-    <label>
-      <span>Size</span>
-      <select value={app.activeFrameId} onchange={(e) => pickSize(e.currentTarget.value)}>
-        {#each sizes as s (s.id)}<option value={s.id}>{s.size}</option>{/each}
-      </select>
-    </label>
-  {/if}
 </div>
-<div class="btns">
-  <button type="button" class="btn small grow" onclick={() => (picking = !picking)}>Choose from catalog</button>
-  <MoreMenu
-    ariaLabel="More bike actions"
-    items={[
-      { label: 'Duplicate this bike', onclick: duplicateFrame },
-      { label: 'New frame of my own', onclick: newFrame },
-      { label: 'Delete this bike', onclick: () => deleteFrame(frame.id), disabled: app.frames.length <= 1 },
-    ]}
-  />
-</div>
-{#if picking}<div class="card picker"><FramePicker onclose={() => (picking = false)} /></div>{/if}
+
+{#if picking}
+  <div class="card picker"><FramePicker onclose={() => (picking = false)} /></div>
+{/if}
 
 <style>
-  .pick { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; }
-  .pick.solo { grid-template-columns: minmax(0, 1fr); }
-  .pick label, .pick .field { display: block; font-weight: 600; font-size: 13px; min-width: 0; }
-  .name {
-    height: 44px; line-height: 44px; padding: 0 12px; border-radius: 12px;
-    background: var(--surface-2); font-size: 15px; font-weight: 400;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  .bike-card { padding: 12px 14px; margin-bottom: 14px; }
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .title-col { flex: 1; min-width: 0; }
+  .eyebrow {
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 4px;
   }
-  .pick span { display: block; margin-bottom: 4px; }
-  .pick select { width: 100%; }
-  .picker { margin-top: 12px; }
-  .btns { display: flex; gap: 8px; margin-top: 10px; }
-  .grow { flex: 1; }
+  .bname {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.3;
+    padding: 3px 0;
+  }
+  .acts { display: flex; align-items: center; gap: 6px; flex: none; }
+  .acts .active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  .sz-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .sz-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    flex: none;
+  }
+  .sz-list {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 1px;
+  }
+  .sz-list::-webkit-scrollbar { display: none; }
+  .sz {
+    flex: none;
+    min-width: 34px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink-2);
+    font-size: 12px;
+    font-weight: 600;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  }
+  .sz:hover:not(.on) { border-color: var(--line-strong); background: var(--surface-2); color: var(--ink); }
+  .sz.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+  .picker { margin-top: -4px; margin-bottom: 14px; }
 </style>

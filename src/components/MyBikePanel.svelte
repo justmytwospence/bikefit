@@ -19,86 +19,151 @@
 
   const resultsLv = $derived(app.detail.results);
   const frame = $derived(activeFrame());
-  /** The setup the settings change. */
   const ed = $derived(ui.editing === 'current' ? app.baseline : app.current);
   const isTarget = $derived(ui.editing === 'target');
   const cur = $derived($state.snapshot(ed) as FitParams);
-  /** Why the setup cannot be ridden at all; the banner says so once, instead of every slider. */
   const blocked = $derived(whyImpossible(cur));
-  /** A current setup the measurements say could hardly be ridden: the measurements are the likelier mistake. */
   const mismatch = $derived(currentMismatch());
   const readouts = $derived(contactReadouts(layout, cur, evaluation, resultsLv));
 
-  // The targets follow your current setup: work them out again shortly after it (or anything they depend on) changes.
   $effect(() => {
-    // Not while a part is being dragged on the drawing: the targets are worked out once it lands.
     if (ui.dragging) return;
     const k = ladderKey();
     if (ui.ladder?.key === k) return;
     const t = setTimeout(refreshLadder, 400);
     return () => clearTimeout(t);
   });
+
   const GROUPS: { title: string; keys: ParamKey[] }[] = [
     { title: 'Saddle', keys: ['saddleHeight', 'railOffset', 'seatpostSetback', 'saddleTilt'] },
     { title: 'Cockpit', keys: ['spacers', 'stemLength', 'stemAngle', 'barRoll'] },
-    { title: 'Cranks and cleats', keys: ['cleatOffset', 'crankLength'] },
+    { title: 'Cranks & cleats', keys: ['cleatOffset', 'crankLength'] },
   ];
 </script>
 
 <div class="scroll">
   {#if mismatch}<BodyMismatch {mismatch} />
   {:else if blocked}<ImpossibleBanner {frame} why={blocked} current={cur} {whyImpossible} {reaches} setSaddle={(v) => setKnob('saddleHeight', v)} />{/if}
-  {#if ui.reportNote}<p class="card small note">{ui.reportNote}</p>{/if}
+  {#if ui.reportNote}<p class="card small report-note">{ui.reportNote}</p>{/if}
+
   <BikePicker />
-  <h2>Setup</h2>
+
+  <h2>Setup ladder</h2>
   <LadderSwitch />
 
   {#snippet groups()}
     {#each GROUPS as g (g.title)}
-      <h2>{g.title}</h2>
-      {#each g.keys as k (k)}<KnobField {k} {whyImpossible} />{/each}
+      <div class="group-card">
+        <h3>{g.title}</h3>
+        {#each g.keys as k (k)}<KnobField {k} {whyImpossible} />{/each}
+      </div>
     {/each}
   {/snippet}
 
   {#if isTarget}
     <ChangesCard {whyImpossible} />
-    <details class="card all">
-      <summary><b>All settings</b></summary>
-      {@render groups()}
+    <details class="card sec">
+      <summary>
+        <b>All settings</b>
+        <span class="muted small">Fine-tune any part manually</span>
+      </summary>
+      <div class="sec-body">{@render groups()}</div>
     </details>
   {:else}
-    {@render groups()}
+    <div class="cur-groups">{@render groups()}</div>
   {/if}
 
   {#if readouts.length}
     <div class="card readouts">
       <h2>Contact points</h2>
       <dl>
-        {#each readouts as r (r.id)}<div role="button" tabindex="0" class="ro" use:link={{ id: r.link, pin: true }}><dt>{r.label}</dt><dd>{r.value}</dd></div>{/each}
+        {#each readouts as r (r.id)}
+          <div role="button" tabindex="0" class="ro" use:link={{ id: r.link, pin: true }}>
+            <dt>{r.label}</dt>
+            <dd class="mono">{r.value}</dd>
+          </div>
+        {/each}
       </dl>
     </div>
   {/if}
 
-  {#if ui.error}<p class="err">{ui.error}</p>{/if}
+  {#if ui.error}<p class="err small">{ui.error}</p>{/if}
 
-  <details class="card frame">
-    <summary><b>Frame geometry and parts</b></summary>
-    <FrameDetails />
+  <details class="card sec">
+    <summary>
+      <b>Frame geometry &amp; parts</b>
+      <span class="muted small mono">Stack {frame.stack} · Reach {frame.reach} mm</span>
+    </summary>
+    <div class="sec-body"><FrameDetails /></div>
   </details>
 </div>
 
 <style>
-  .scroll { flex: 1; overflow-y: auto; padding: 16px; }
-  .frame, .all { margin-top: 18px; }
-  .frame summary, .all summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-height: 44px; justify-content: center; }
-  .frame summary b::after, .all summary b::after { content: ' ▾'; color: var(--muted); }
-  .frame[open] summary b::after, .all[open] summary b::after { content: ' ▴'; }
-  .readouts h2 { margin-top: 0; }
-  dl { margin: 0; }
-  dl div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
-  dl div:last-child { border-bottom: 0; }
+  .scroll { flex: 1; overflow-y: auto; padding: 14px 16px 24px; }
+  .report-note { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--accent-soft); }
+  .cur-groups { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  .group-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 14px 6px;
+    box-shadow: var(--shadow-sm);
+  }
+  .sec-body .group-card {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    margin-bottom: 12px;
+  }
+  .sec-body .group-card:last-child { margin-bottom: 0; }
+  h3 {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 700;
+    margin: 0 0 8px;
+  }
+
+  .sec { padding: 0; margin-top: 10px; overflow: hidden; }
+  .sec summary {
+    cursor: pointer;
+    padding: 11px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    list-style: none;
+    transition: background 0.12s ease;
+  }
+  .sec summary:hover { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+  .sec summary::-webkit-details-marker { display: none; }
+  .sec summary b { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .sec summary b::after { content: ' ▾'; color: var(--muted); font-weight: 400; }
+  .sec[open] summary b::after { content: ' ▴'; }
+  .sec-body { padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+
+  .readouts { margin-top: 12px; padding: 12px 14px; }
+  .readouts h2 { margin-top: 0; margin-bottom: 6px; }
+  dl { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 8px;
+    margin: 0 -8px;
+    font-size: 13px;
+    border-radius: 8px;
+  }
   .ro { cursor: pointer; }
+  .ro:hover { background: var(--surface-2); }
+  .ro:global(.linked) {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
+  }
   dt { color: var(--muted); }
-  dd { margin: 0; font-weight: 600; text-align: right; }
-  .err { color: var(--off); }
+  dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; }
+  .err { color: var(--off); font-weight: 600; }
 </style>

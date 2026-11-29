@@ -5,20 +5,18 @@
   import { peek } from '../lib/peek.svelte';
   import { app, chooseRung, ladderKey, release, setupScore, ui } from '../state.svelte';
 
-  /** The switch at the top of Fit my bike: your current setup, then the three targets worked out from it. */
   const shown = $derived(ui.ladder);
   const fresh = $derived(!!shown && shown.key === ladderKey());
   const currentScore = $derived(setupScore($state.snapshot(app.baseline) as FitParams));
-  /** -1 is the current setup; -2 a target of your own that follows no step. */
   const value = $derived(ui.editing === 'current' ? -1 : (ui.rung ?? -2));
   const NAMES = ['Tools', 'Parts', 'All'];
-  /** The rung a step that gains nothing stands for: the nearest lower step that gains something, or the current setup. */
+
   function lower(i: number): string {
     for (let j = i - 1; j >= 0; j--) if (shown && !shown.steps[j].same) return PRESETS[j].label;
     return 'your current setup';
   }
   const snap = <T,>(x: T) => $state.snapshot(x) as T;
-  /** What pointing at a rung shows on the drawing: nothing for the one chosen or one that is not worked out yet. */
+
   function peekFor(o: { value: number; name: string; same: boolean }) {
     if (o.value === value || o.same || (o.value >= 0 && (!shown || !fresh))) return null;
     return {
@@ -26,16 +24,24 @@
       params: o.value === -1 ? snap(app.baseline) as FitParams : shown!.steps[o.value].params,
     };
   }
+
   const options = $derived([
-    { value: -1, name: 'Current', title: 'Your current setup', score: currentScore as number | null, same: false, suggested: false },
+    { value: -1, name: 'Current', title: 'Your bike as you ride it now', score: currentScore as number | null, gain: 0, same: false, suggested: false },
     ...PRESETS.map((p, i) => {
       const same = !!shown && shown.steps[i].same;
+      const sc = shown ? shown.steps[i].score : null;
       return {
-        value: i, name: NAMES[i], title: same ? `Same as ${lower(i)}` : p.label,
-        score: shown ? shown.steps[i].score : null, same, suggested: !!shown && fresh && shown.suggested === i,
+        value: i,
+        name: NAMES[i],
+        title: same ? `Same as ${lower(i)}` : p.label,
+        score: sc,
+        gain: sc !== null ? sc - currentScore : 0,
+        same,
+        suggested: !!shown && fresh && shown.suggested === i,
       };
     }),
   ]);
+
   const tone = (s: number) => (s >= 85 ? 'ok' : s >= 60 ? 'near' : 'off');
   const pinned = $derived(KNOB_ORDER.filter((k) => app.pins[k]));
 
@@ -53,53 +59,132 @@
   }
 </script>
 
-<div class="seg" role="radiogroup" aria-label="Current setup and targets" tabindex="-1" onkeydown={key}>
+<div class="ladder" role="radiogroup" aria-label="Current setup and optimization targets" tabindex="-1" onkeydown={key}>
   {#each options as o (o.value)}
     <button
-      type="button" role="radio" aria-checked={value === o.value} title={o.title} disabled={o.same}
+      type="button"
+      role="radio"
+      aria-checked={value === o.value}
+      title={o.title}
+      disabled={o.same}
       tabindex={value === o.value || (value === -2 && o.value === -1) ? 0 : -1}
-      class:on={value === o.value} onclick={() => chooseRung(o.value)} use:peek={() => peekFor(o)}
+      class="rung"
+      class:on={value === o.value}
+      class:rec={o.suggested}
+      onclick={() => chooseRung(o.value)}
+      use:peek={() => peekFor(o)}
     >
-      <span class="name">{o.name}{#if o.suggested}<i class="dot" aria-label="suggested"></i>{/if}</span>
-      <span class="score" class:stale={o.value >= 0 && !fresh}>
-        {#if o.same}<span class="same">same</span>
-        {:else if o.score === null}<span class="muted">…</span>
-        {:else}<span class={tone(o.score)}>{o.score}</span>{/if}
+      {#if o.suggested}
+        <span class="rec-tag" title="Smallest step within 3 points of the highest score">Pick</span>
+      {/if}
+      <span class="name">{o.name}</span>
+      <span class="sc mono" class:stale={o.value >= 0 && !fresh}>
+        {#if o.same}
+          <span class="same">same</span>
+        {:else if o.score === null}
+          <span class="muted">…</span>
+        {:else}
+          <span class={tone(o.score)}>{o.score}</span>
+        {/if}
+      </span>
+      <span class="delta mono" class:show={o.value >= 0 && !o.same && o.score !== null && o.gain > 0}>
+        {#if o.value >= 0 && !o.same && o.score !== null && o.gain > 0}+{o.gain}{:else}&nbsp;{/if}
       </span>
     </button>
   {/each}
 </div>
+
 {#if pinned.length}
   <div class="pins">
-    <span class="muted small">Kept as it is:</span>
+    <span class="pins-lbl">Locked:</span>
     {#each pinned as k (k)}
-      <button type="button" class="pin" title="Let the targets change this again" onclick={() => release(k)}>
-        {PARAM_LABELS[k]} <span aria-hidden="true">✕</span>
+      <button type="button" class="pin" title="Unlock so targets can adjust this again" onclick={() => release(k)}>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+        <span>{PARAM_LABELS[k]}</span>
+        <span class="px" aria-hidden="true">×</span>
       </button>
     {/each}
   </div>
 {/if}
 
 <style>
-  .seg { display: flex; background: var(--surface-2); border-radius: 12px; padding: 3px; gap: 2px; min-width: 0; }
-  button[role='radio'] {
-    flex: 1; min-width: 0; border: 0; background: transparent; border-radius: 9px; min-height: 48px; padding: 4px 6px;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--muted);
+  .ladder {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
   }
-  button[role='radio'].on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
-  button[role='radio']:disabled { opacity: 0.5; cursor: default; }
-  .name { font-weight: 600; white-space: nowrap; }
-  .score { font-weight: 700; font-size: 13px; transition: opacity 0.2s; }
-  .score.stale { opacity: 0.5; }
-  .same { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .rung {
+    position: relative;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 11px;
+    padding: 11px 6px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    color: var(--muted);
+    transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
+  }
+  .rung:hover:not(:disabled):not(.on) {
+    border-color: var(--line-strong);
+    background: color-mix(in srgb, var(--surface-2) 50%, var(--surface));
+    color: var(--ink);
+  }
+  .rung:active:not(:disabled) { transform: scale(0.985); }
+  .rung.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  .rung:disabled { opacity: 0.45; cursor: default; background: var(--bg); }
+
+  .rec-tag {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 1px 6px;
+    border-radius: 999px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .name { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .sc { font-size: 19px; font-weight: 700; line-height: 1.15; transition: opacity 0.2s; }
+  .sc.stale { opacity: 0.45; }
+  .same { font-family: var(--font-sans); font-size: 11px; font-weight: 600; color: var(--muted); }
+  .delta { font-size: 10.5px; font-weight: 700; color: var(--ok); opacity: 0; }
+  .delta.show { opacity: 1; }
   .ok { color: var(--ok); }
   .near { color: var(--near); }
   .off { color: var(--off); }
-  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 4px; vertical-align: 2px; }
-  .pins { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+
+  .pins { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 9px; }
+  .pins-lbl { font-size: 11.5px; font-weight: 600; color: var(--muted); }
   .pin {
-    border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 10px; font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11.5px;
     font-weight: 600;
+    color: var(--ink-2);
+    transition: border-color 0.12s ease, background 0.12s ease;
   }
-  .pin span { color: var(--muted); margin-left: 2px; }
+  .pin:hover { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+  .px { color: var(--muted); font-size: 13px; line-height: 1; }
 </style>

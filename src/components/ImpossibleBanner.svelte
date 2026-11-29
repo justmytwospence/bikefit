@@ -6,18 +6,12 @@
   import type { FitParams, Frame } from '../model/types';
   import { app, ui } from '../state.svelte';
 
-  /**
-   * One message for a setup the rider's body cannot ride, in place of a stop under every slider: what is
-   * wrong, and the nearest fix. When no saddle height works on this frame at all, says the frame is the
-   * wrong size and offers the nearest size that fits.
-   */
   let { frame, why, current, whyImpossible, reaches, setSaddle: apply }: {
     frame: Frame;
     why: Impossible;
     current: FitParams;
     whyImpossible: (p: FitParams) => Impossible | null;
     reaches: (p: FitParams) => boolean;
-    /** Sets the saddle height on the setup being edited. */
     setSaddle: (v: number) => void;
   } = $props();
 
@@ -28,15 +22,12 @@
   });
 
   const range = $derived(app.options.saddleHeightRange);
-  /** The saddle height nearest the current one that the body can ride with every other setting as it is. */
   const saddleFix = $derived(
     nearestPossible(range[0], range[1], 0.5, current.saddleHeight, (v) => whyImpossible({ ...current, saddleHeight: v })),
   );
-  /** Highest saddle height at which the foot still reaches the pedal, whatever the frame allows. */
   const legTop = $derived(highestWhere(300, range[1], 0.5, (v) => reaches({ ...current, saddleHeight: v })));
   const lowestSaddle = $derived(frame.seatTubeLength + POST_SHOWING[0]);
   const tooBig = $derived(saddleFix === null && legTop !== null && lowestSaddle > legTop);
-  /** For a frame too big: the largest size of its model whose lowest saddle the legs reach. */
   const smaller = $derived.by(() => {
     if (!tooBig || !cat || legTop === null) return null;
     const fam = sizeFamily(frame, cat.CATALOG, cat.toFrame);
@@ -55,30 +46,28 @@
   function useSize(f: Frame) {
     if (app.frames.some((x) => x.id === f.id)) selectFrame(f.id);
     else addCatalogFrame(f);
-    // Start the smaller frame from the highest saddle the legs reach, so it is ridable at once.
     if (legTop !== null) setSaddle(Math.max(f.seatTubeLength + POST_SHOWING[0], Math.min(current.saddleHeight, legTop)));
   }
 </script>
 
 <div class="banner" role="alert">
   {#if tooBig && legTop !== null}
-    <b>This frame is too big for you.</b>
-    <p>
-      With the seatpost all the way down the saddle sits {fmt(lowestSaddle)} mm above the bottom bracket, and your
-      feet leave the pedals above {fmt(legTop)} mm.
+    <b>This frame is too big for you</b>
+    <p class="small">
+      Even slammed, the saddle sits at <span class="mono">{fmt(lowestSaddle)} mm</span>, above your pedal reach of <span class="mono">{fmt(legTop)} mm</span>.
     </p>
     {#if smaller}
       <div class="row">
         <button type="button" class="btn small primary" onclick={() => useSize(smaller!.frame)}>Try size {smaller.size}</button>
       </div>
     {:else}
-      <p>Find a bike lists the frames and sizes that fit you.</p>
+      <p class="small">Use Find bike to see frames and sizes built for your proportions.</p>
     {/if}
   {:else if saddleFix !== null}
-    <b>{cap(IMPOSSIBLE_TEXT[why])}.</b>
-    <p>
-      {saddleFix < current.saddleHeight ? 'Lowering' : 'Raising'} the saddle to {fmt(saddleFix)} mm
-      ({fmt(Math.abs(saddleFix - current.saddleHeight))} mm {saddleFix < current.saddleHeight ? 'down' : 'up'}) fixes it, or pick a target above.
+    <b>{cap(IMPOSSIBLE_TEXT[why])}</b>
+    <p class="small">
+      {saddleFix < current.saddleHeight ? 'Lowering' : 'Raising'} the saddle to <span class="mono">{fmt(saddleFix)} mm</span>
+      (<span class="mono">{fmt(Math.abs(saddleFix - current.saddleHeight))} mm</span> {saddleFix < current.saddleHeight ? 'down' : 'up'}) fixes it, or pick a target below.
     </p>
     <div class="row">
       <button type="button" class="btn small primary" onclick={() => setSaddle(saddleFix!)}>
@@ -86,19 +75,20 @@
       </button>
     </div>
   {:else}
-    <b>{cap(IMPOSSIBLE_TEXT[why])}.</b>
-    <p>No saddle height fixes it with these parts. The targets above try others.</p>
+    <b>{cap(IMPOSSIBLE_TEXT[why])}</b>
+    <p class="small">No saddle height fixes it with these parts. Try the Parts or All targets below.</p>
   {/if}
 </div>
 
 <style>
   .banner {
-    margin: 0 0 14px; padding: 12px 14px; border-radius: 12px;
+    margin: 0 0 12px;
+    padding: 11px 13px;
+    border-radius: var(--radius);
     border: 1px solid color-mix(in srgb, var(--off) 45%, transparent);
-    background: color-mix(in srgb, var(--off) 10%, transparent);
+    background: var(--off-soft);
   }
-  b { color: var(--off); }
-  p { margin: 4px 0 0; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .btn { margin: 0; }
+  b { color: var(--off); font-size: 13px; }
+  p { margin: 4px 0 0; color: var(--ink-2); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
 </style>
